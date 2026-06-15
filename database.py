@@ -1,6 +1,8 @@
 import sqlite3
 import os
+from contextlib import closing
 from typing import List, Optional, Dict, Any
+
 
 class DatabaseManager:
     def __init__(self, db_path: str = "location.db"):
@@ -10,11 +12,12 @@ class DatabaseManager:
     def _get_connection(self):
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
         return conn
 
     def _init_db(self):
         """Initialize tables if they don't exist."""
-        with self._get_connection() as conn:
+        with closing(self._get_connection()) as conn:
             cursor = conn.cursor()
             cursor.execute("""
             CREATE TABLE IF NOT EXISTS Users (
@@ -71,7 +74,7 @@ class DatabaseManager:
     # --- User Operations ---
     def insert_user(self, username, email, hashed_password) -> Optional[int]:
         try:
-            with self._get_connection() as conn:
+            with closing(self._get_connection()) as conn:
                 cursor = conn.cursor()
                 cursor.execute(
                     "INSERT INTO Users (username, email, password) VALUES (?, ?, ?)",
@@ -83,21 +86,21 @@ class DatabaseManager:
             return None
 
     def get_user_by_email(self, email: str) -> Optional[Dict[str, Any]]:
-        with self._get_connection() as conn:
+        with closing(self._get_connection()) as conn:
             cursor = conn.cursor()
             cursor.execute("SELECT * FROM Users WHERE email = ?", (email,))
             row = cursor.fetchone()
             return dict(row) if row else None
 
     def get_users(self) -> List[Dict[str, Any]]:
-        with self._get_connection() as conn:
+        with closing(self._get_connection()) as conn:
             cursor = conn.cursor()
             cursor.execute("SELECT * FROM Users")
             return [dict(row) for row in cursor.fetchall()]
 
     # --- Search Operations ---
     def insert_search(self, user_id, location_name, search_time):
-        with self._get_connection() as conn:
+        with closing(self._get_connection()) as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "INSERT INTO Map_Search (user_id, location_name, search_time) VALUES (?, ?, ?)",
@@ -107,7 +110,7 @@ class DatabaseManager:
             return cursor.lastrowid
 
     def get_searches(self, user_id: Optional[int] = None) -> List[Dict[str, Any]]:
-        with self._get_connection() as conn:
+        with closing(self._get_connection()) as conn:
             cursor = conn.cursor()
             if user_id:
                 cursor.execute("SELECT * FROM Map_Search WHERE user_id = ?", (user_id,))
@@ -117,7 +120,7 @@ class DatabaseManager:
 
     # --- Travel Operations ---
     def insert_travel(self, user_id, distance_km, destination):
-        with self._get_connection() as conn:
+        with closing(self._get_connection()) as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "INSERT INTO Travel_Distance (user_id, distance_km, destination) VALUES (?, ?, ?)",
@@ -127,7 +130,7 @@ class DatabaseManager:
             return cursor.lastrowid
 
     def get_travel(self, user_id: Optional[int] = None) -> List[Dict[str, Any]]:
-        with self._get_connection() as conn:
+        with closing(self._get_connection()) as conn:
             cursor = conn.cursor()
             if user_id:
                 cursor.execute("SELECT * FROM Travel_Distance WHERE user_id = ?", (user_id,))
@@ -137,7 +140,7 @@ class DatabaseManager:
 
     # --- Places Operations ---
     def insert_place(self, user_id, place_name, category):
-        with self._get_connection() as conn:
+        with closing(self._get_connection()) as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "INSERT INTO Nearby_Places (user_id, place_name, category) VALUES (?, ?, ?)",
@@ -147,7 +150,7 @@ class DatabaseManager:
             return cursor.lastrowid
 
     def get_places(self, user_id: Optional[int] = None) -> List[Dict[str, Any]]:
-        with self._get_connection() as conn:
+        with closing(self._get_connection()) as conn:
             cursor = conn.cursor()
             if user_id:
                 cursor.execute("SELECT * FROM Nearby_Places WHERE user_id = ?", (user_id,))
@@ -157,7 +160,7 @@ class DatabaseManager:
 
     # --- Notification Operations ---
     def insert_notification(self, user_id, time, app, content):
-        with self._get_connection() as conn:
+        with closing(self._get_connection()) as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "INSERT INTO Notification_History (user_id, notification_time, app_name, content) VALUES (?, ?, ?, ?)",
@@ -167,13 +170,14 @@ class DatabaseManager:
             return cursor.lastrowid
 
     def get_notifications(self, user_id: Optional[int] = None) -> List[Dict[str, Any]]:
-        with self._get_connection() as conn:
+        with closing(self._get_connection()) as conn:
             cursor = conn.cursor()
             if user_id:
                 cursor.execute("SELECT * FROM Notification_History WHERE user_id = ?", (user_id,))
             else:
                 cursor.execute("SELECT * FROM Notification_History")
             return [dict(row) for row in cursor.fetchall()]
+
 
 # Singleton instance
 db = DatabaseManager()
